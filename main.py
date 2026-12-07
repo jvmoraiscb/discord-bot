@@ -10,6 +10,7 @@ from logging.handlers import RotatingFileHandler
 from utils.translator import BotTranslator
 from utils.localization import get_localized_text
 from database import get_guild_settings
+from services.audio_service import AudioService
 
 from database.connection import (
     initialize_database,
@@ -85,27 +86,44 @@ class DiscordBot(commands.Bot):
     def __init__(self):
         intents=discord.Intents.default()
         intents.message_content = True
+
         super().__init__(
             command_prefix="!",
             intents=intents,
             tree_cls=DiscordBotCommandTree
         )
 
+        self.audio_service = AudioService()
+
     async def setup_hook(self):
         await self.tree.set_translator(BotTranslator())
+
         await initialize_database()
+
         await self.load_extension("cogs.bot")
+
         await self.tree.sync()
 
     async def close(self):
-        await super().close()
-        await close_database()
+        try:
+            await self.audio_service.start_player()
+        finally:
+            try:
+                await super().close()
+            finally:
+                await close_database()
 
     async def on_ready(self):
         logger.info("DiscordBot connected as '%s'", self.user)
         logger.info("Connected to %s guild(s):", len(self.guilds))
         for guild in self.guilds:
             logger.info("Connected to guild '%s' (%s)", guild.name, guild.id)
+        await self.change_presence(
+            activity=discord.Activity(
+                type=discord.ActivityType.listening,
+                name="/bot help"
+            )
+        )
 
     async def on_guild_join(self, guild: discord.Guild):
         logger.info("Joined guild '%s' (%s)", guild.name, guild.id)

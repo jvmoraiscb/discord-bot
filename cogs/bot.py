@@ -56,10 +56,10 @@ class BotCommands(app_commands.Group):
             ephemeral=True
         )
 
-class Bot(commands.Cog):
+class BotCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.bot.tree.add_command(BotCommands())
 
 async def setup(bot):
-    await bot.add_cog(Bot(bot))
+    await bot.add_cog(BotCog(bot))
